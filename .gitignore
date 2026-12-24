@@ -1,7 +1,7 @@
 node_modules/
-.env
 .env.example
 .env.local
+!.env
 
 uploads/products/*
 uploads/blogs/*
@@ -21,3 +21,6 @@ yarn-error.log*
 # OS files
 .DS_Store
 Thumbs.db
+# Runtime logs
+server.out.log
+server.err.log

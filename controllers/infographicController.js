@@ -18,7 +18,7 @@ export const getInfographics = asyncHandler(async (req, res) => {
   if (search) filter.title = { $regex: search, $options: "i" };
 
   const [infographics, total] = await Promise.all([
-    Infographic.find(filter).sort({ order: 1, createdAt: -1 }).skip(skip).limit(limit).lean(),
+    Infographic.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
     Infographic.countDocuments(filter),
   ]);
 
