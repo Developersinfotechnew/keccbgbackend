@@ -35,7 +35,7 @@ export const getPublishedInfographics = asyncHandler(async (req, res) => {
   if (req.query.category) filter.category = req.query.category;
 
   const infographics = await Infographic.find(filter)
-    .select("slug title category date img")
+    .select("slug title category date img order")
     .sort({ order: 1, createdAt: -1 })
     .lean();
 
@@ -62,6 +62,14 @@ export const createInfographic = asyncHandler(async (req, res) => {
   const existing = await Infographic.findOne({ slug: body.slug });
   if (existing) body.slug = `${body.slug}-${Date.now()}`;
 
+  const order = parseInt(body.order, 10);
+  if (!isNaN(order) && order >= 0) {
+    const shift = await Infographic.updateMany(
+      { status: "published", order: { $gte: order } },
+      { $inc: { order: 1 } },
+    );
+  }
+
   const infographic = await Infographic.create(body);
   res.status(201).json({ success: true, data: infographic, message: "Infographic created successfully" });
 });
@@ -75,6 +83,26 @@ export const updateInfographic = asyncHandler(async (req, res) => {
     const conflict = await Infographic.findOne({ slug: newSlug, _id: { $ne: req.params.id } });
     body.slug = conflict ? `${newSlug}-${Date.now()}` : newSlug;
     delete body.regenerateSlug;
+  }
+
+  const newOrder = parseInt(body.order, 10);
+  if (!isNaN(newOrder) && newOrder >= 0) {
+    const current = await Infographic.findById(req.params.id).lean();
+    const oldOrder = current?.order;
+
+    if (current && oldOrder !== newOrder) {
+      if (newOrder < oldOrder) {
+        await Infographic.updateMany(
+          { _id: { $ne: req.params.id }, status: "published", order: { $gte: newOrder, $lt: oldOrder } },
+          { $inc: { order: 1 } },
+        );
+      } else if (newOrder > oldOrder) {
+        await Infographic.updateMany(
+          { _id: { $ne: req.params.id }, status: "published", order: { $gt: oldOrder, $lte: newOrder } },
+          { $inc: { order: -1 } },
+        );
+      }
+    }
   }
 
   const infographic = await Infographic.findByIdAndUpdate(req.params.id, body, {
